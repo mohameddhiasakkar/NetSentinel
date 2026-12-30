@@ -230,32 +230,18 @@ def page_start():
     st.markdown('<div class="ns-kicker">Start here</div>', unsafe_allow_html=True)
     st.markdown('<p class="ns-title">How NetSentinel works</p>', unsafe_allow_html=True)
     st.write(
-        "NetSentinel watches a network you are allowed to inspect. "
-        "You either discover hosts with a private-network scan, or capture packet metadata, "
-        "then review the traffic, run detection, and export a JSON report."
+        "NetSentinel is a general network monitoring dashboard. "
+        "It discovers hosts, captures packet metadata, reviews traffic, "
+        "flags unusual activity, and exports a report."
     )
-
-    st.markdown(
-        """
-1. **Scan** a private address such as `192.168.1.0/24`, or skip scanning.
-2. **Capture** live packets, or load the sample so you can try the rest without root.
-3. **Analyze** the capture: protocols, talkers, and ports.
-4. **Detect** using thresholds you can change (volume, ports, hosts, extra services).
-5. **Report** writes `reports/netsentinel_report.json` and offers a download.
-        """
-    )
-    st.caption(
-        "Scans use a normal TCP connect (`nmap -sT`), so they do not need raw sockets. "
-        "Live capture still needs permission to open the interface. "
-        "Targets stay on private networks no larger than a /16."
-    )
+    st.caption("User: Mohamed Dhia Sakkar · All rights reserved")
 
     if st.button("Load sample session", type="primary"):
         _sample_session()
-        st.success("Sample scan and packets are loaded. Open Traffic analysis or Threat detection.")
+        st.success("Sample session loaded.")
 
     if st.session_state.using_sample:
-        st.caption("This session is using sample data, not a live capture.")
+        st.caption("Sample data is loaded for this session.")
 
 
 def page_scanner():
@@ -496,7 +482,7 @@ _init_state()
 
 with st.sidebar:
     st.markdown("### 🛡️ NetSentinel")
-    st.caption("Monitor a network you are allowed to inspect.")
+    st.caption("Mohamed Dhia Sakkar · All rights reserved")
     page = st.radio(
         "Module",
         [

@@ -1,6 +1,6 @@
 # NetSentinel
 
-Local dashboard for inspecting a network you are allowed to monitor: discover hosts, capture packet metadata, review traffic, flag simple patterns, and export a JSON report.
+General network monitoring dashboard by Mohamed Dhia Sakkar. All rights reserved. It discovers hosts, captures packet metadata, reviews traffic, flags unusual activity, and exports a report.
 
 ## Run it
 
