@@ -1,38 +1,54 @@
-# 🛡️ NetSentinel
-### Network Monitoring & Threat Detection Platform
+# NetSentinel
 
-NetSentinel is a Python-based network monitoring and threat detection project designed to analyze network traffic, identify suspicious activity, and generate security reports.
+Local dashboard for inspecting a network you are allowed to monitor: discover hosts, capture packet metadata, review traffic, flag simple patterns, and export a JSON report.
 
-The project explores practical cybersecurity concepts, including packet capture, network scanning, traffic analysis, and rule-based threat detection.
+## Run it
 
-## 🚀 Features
+From the project folder:
 
-- **Network Scanning:** Discover hosts and services on an authorized network.
-- **Packet Capture:** Capture network packets for traffic analysis.
-- **Traffic Analysis:** Examine network communication patterns.
-- **Threat Detection:** Identify potentially suspicious network activity.
-- **Database Storage:** Store monitoring and detection results using SQLite.
-- **Report Generation:** Generate reports containing security findings.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
 
-## 🧰 Technologies
+Open the URL Streamlit prints (usually http://localhost:8501).
 
-| Technology | Purpose |
+You also need the `nmap` program on your PATH for the scanner (`sudo pacman -S nmap` on Arch). Packet capture uses Scapy.
+
+### What needs extra permission
+
+| Action | Permission |
 |---|---|
-| Python | Core development |
-| Scapy | Packet capture and analysis |
-| Nmap | Network discovery and scanning |
-| SQLite | Data storage |
-| Wireshark | Network traffic inspection |
-| Streamlit | Dashboard interface (if implemented) |
+| Dashboard, analysis, detection, reports, sample data | Normal user |
+| Network scan | Normal user. Scans use TCP connect (`nmap -sT`) and only accept private addresses up to a /16 |
+| Live packet capture | Permission to open the interface (`CAP_NET_RAW` or root). If you do not have it, use **Load sample session** on **Start here** |
 
-## 🏗️ Project Structure
+## How a session works
+
+1. **Start here** explains the path. **Load sample session** fills in a fake scan and a small packet set so the later pages work immediately.
+2. **Network scanner** asks nmap which hosts answer and which ports are open. Pick a port preset or type your own list (`22,80,443` or `1-1024`). Turn on service versions only when you want names and banners; that pass is slower. Results are stored in `database/netsentinel.db`.
+3. **Packet capture** keeps metadata only: time, addresses, protocol, ports, TCP flags, and size. You can limit it to TCP, UDP, or ICMP, and optionally to one port. The capture stops at the packet count or the timeout, whichever comes first.
+4. **Traffic analysis** counts protocols, top sources, top destinations, and top destination ports from the packets in this browser session.
+5. **Threat detection** is a set of counters you can tune:
+   - too many packets from one source
+   - too many distinct destination ports (a rough scan signal)
+   - too many distinct destinations
+   - packets to SSH, Telnet, SMB, RDP, VNC, plus any extra ports you list
+6. **Reports** builds one JSON document from the current scan, traffic stats, and alerts. The app writes `reports/netsentinel_report.json` and also offers a download. Nothing is sent off the machine.
+
+The dashboard shows this session’s counts next to what is already stored in SQLite.
+
+## Project layout
 
 ```text
 NetSentinel/
-├── app.py
-├── database/
-│   ├── __init__.py
-│   └── storage.py
-├── modules/
-│   ├── __init__.py
-│   ├── detection_engine.py
+├── app.py                      Streamlit pages
+├── database/storage.py         SQLite scans, traffic, alerts
+├── modules/scanner.py          Private-network nmap scan
+├── modules/packet_capture.py   Interface list and metadata capture
+├── modules/traffic_analyzer.py Protocol and talker counts
+├── modules/detection_engine.py Threshold rules
+└── modules/report_generator.py JSON report
+```

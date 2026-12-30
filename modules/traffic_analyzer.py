@@ -9,17 +9,21 @@ def analyze_traffic(packets):
     destination_ports = Counter()
 
     total_bytes = 0
+    packets = packets or []
 
     for packet in packets:
-        protocols[packet["protocol"]] += 1
-        source_ips[packet["source"]] += 1
-        destination_ips[packet["destination"]] += 1
+        protocols[packet.get("protocol") or "OTHER"] += 1
+        source_ips[packet.get("source") or "unknown"] += 1
+        destination_ips[packet.get("destination") or "unknown"] += 1
 
         port = packet.get("destination_port")
         if port is not None:
-            destination_ports[port] += 1
+            destination_ports[str(port)] += 1
 
-        total_bytes += packet["size"]
+        try:
+            total_bytes += int(packet.get("size") or 0)
+        except (TypeError, ValueError):
+            pass
 
     return {
         "total_packets": len(packets),
@@ -27,14 +31,14 @@ def analyze_traffic(packets):
         "protocols": dict(protocols),
         "top_sources": dict(source_ips.most_common(10)),
         "top_destinations": dict(destination_ips.most_common(10)),
-        "top_ports": dict(destination_ports.most_common(10))
+        "top_ports": dict(destination_ports.most_common(10)),
     }
 
 
 def get_port_distribution(packets):
     distribution = defaultdict(int)
 
-    for packet in packets:
+    for packet in packets or []:
         port = packet.get("destination_port")
 
         if port is not None:

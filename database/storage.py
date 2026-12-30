@@ -87,3 +87,27 @@ def get_recent_alerts(limit=50):
         return [dict(row) for row in conn.execute(
             "SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()]
+
+
+def get_summary():
+    with get_connection() as conn:
+        scans = conn.execute("SELECT COUNT(*) AS n FROM scans").fetchone()["n"]
+        traffic = conn.execute("SELECT COUNT(*) AS n FROM traffic").fetchone()["n"]
+        alerts = conn.execute("SELECT COUNT(*) AS n FROM alerts").fetchone()["n"]
+        severities = {
+            row["severity"]: row["n"]
+            for row in conn.execute(
+                """SELECT severity, COUNT(*) AS n
+                   FROM alerts
+                   GROUP BY severity"""
+            )
+        }
+
+    return {
+        "scans": scans,
+        "traffic_runs": traffic,
+        "alerts": alerts,
+        "high": severities.get("HIGH", 0),
+        "medium": severities.get("MEDIUM", 0),
+        "low": severities.get("LOW", 0),
+    }
