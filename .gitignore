@@ -1,6 +1,13 @@
 .venv/
 __pycache__/
+<<<<<<< HEAD
 *.pyc
 database/*.db
 reports/
 .streamlit/secrets.toml
+=======
+*.py[cod]
+.env
+.streamlit/secrets.toml
+.DS_Store
+>>>>>>> d7f50bc (Update NetSentinel with live network monitoring)
