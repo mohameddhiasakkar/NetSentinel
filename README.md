@@ -13,7 +13,9 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the URL Streamlit prints (usually http://localhost:8501).
+Open the URL :https://netsentinel-aay9.onrender.com
+  
+  Open NetSentinel
 
 You also need the `nmap` program on your PATH for the scanner (`sudo pacman -S nmap` on Arch). Packet capture uses Scapy.
 
