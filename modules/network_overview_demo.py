@@ -102,13 +102,9 @@ def page_network_overview_demo():
 
     with st.expander("Privacy and collection details"):
         st.markdown(
-            "- Automatically reads computer name, OS, CPU, memory, storage and adapter names.
-"
-            "- Checks whether Nmap, Wireshark and TShark are installed and reads their version strings.
-"
-            "- The agent listens only on loopback (127.0.0.1).
-"
-            "- It does not automatically scan networks, capture traffic, collect credentials, or enumerate LAN devices.
-"
+            "- Automatically reads computer name, OS, CPU, memory, storage and adapter names.\n"
+            "- Checks whether Nmap, Wireshark and TShark are installed and reads their version strings.\n"
+            "- The agent listens only on loopback (127.0.0.1).\n"
+            "- It does not automatically scan networks, capture traffic, collect credentials, or enumerate LAN devices.\n"
             "- The browser displays the local response; it is not sent to the hosted dashboard."
         )
