@@ -20,7 +20,7 @@ def _read_local_agent():
     )
     with urllib.request.urlopen(request, timeout=3) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    if payload.get("service") != "NetSentinel Local Agent" or payload.get("schema_version") != 3:
+    if payload.get("service") != "NetSentinel Local Agent" or payload.get("schema_version") != 4:
         raise ValueError("The local agent returned an unsupported response.")
     return payload
 
@@ -105,11 +105,17 @@ def page_network_overview_demo():
                 "guess adapter names."
             )
 
+        st.subheader("Network connection")
+        network_cols = st.columns(3)
+        network_cols[0].metric("Local IPv4 address", data.get("local_ipv4") or "Unavailable")
+        network_cols[1].metric("Network interface", data.get("network_interface") or "Unavailable")
+        network_cols[2].metric("Default gateway", data.get("default_gateway") or "Unavailable")
+
         st.subheader("Wi-Fi information")
         wifi_left, wifi_right = st.columns(2)
         wifi_left.metric("Wi-Fi network (SSID)", data.get("wifi_ssid") or "Unavailable")
         wifi_right.metric("Wi-Fi signal", data.get("wifi_signal") or "Unavailable")
-        st.caption("Shows only the Wi-Fi link currently connected to this computer. NetSentinel does not scan nearby Wi-Fi networks.")
+        st.caption("Shows the address assigned to this computer and the Wi-Fi link currently connected to it.")
 
         st.subheader("Installed utilities")
         tools = data.get("tools") or {}
