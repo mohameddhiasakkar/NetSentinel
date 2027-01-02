@@ -1,4 +1,6 @@
 import json
+import platform
+import socket
 
 import pandas as pd
 import streamlit as st
@@ -177,29 +179,36 @@ def _render_alerts(alerts):
 
 
 def page_dashboard():
-    """Presentational overview only; does not perform discovery or capture."""
+    """Show real local host metadata and persisted application history."""
     summary = get_summary()
-    hosts = len(st.session_state.scan_results)
-    packets = len(st.session_state.packets)
-    alerts = len(st.session_state.alerts)
 
-    st.markdown('<div class="ns-kicker">NETWORK OVERVIEW</div>', unsafe_allow_html=True)
-    st.markdown('<p class="ns-title">Your network at a glance</p>', unsafe_allow_html=True)
-    st.caption("A clean overview of information already collected in this session. This page does not run scans or capture traffic.")
+    try:
+        hostname = socket.gethostname() or "Unavailable"
+    except OSError:
+        hostname = "Unavailable"
+
+    operating_system = f"{platform.system()} {platform.release()}".strip()
+    architecture = platform.machine() or "Unknown"
+    python_version = platform.python_version()
+
+    st.markdown('<div class="ns-kicker">LOCAL WORKSPACE</div>', unsafe_allow_html=True)
+    st.markdown('<p class="ns-title">Your computer at a glance</p>', unsafe_allow_html=True)
+    st.caption(
+        "This dashboard reads basic information from the computer running NetSentinel "
+        "and displays actual records saved by this installation."
+    )
 
     if st.session_state.using_sample:
-        st.warning("Sample workspace active. All session figures and examples are simulated.")
-    elif hosts or packets:
-        st.success("Session data is available. See the relevant workspace page for its full details.")
+        st.warning("Sample workspace active. Session examples are simulated and are not live network data.")
     else:
-        st.info("No session data yet. The dashboard is ready; figures will appear after you use the relevant workspace features.")
+        st.success("Local workspace ready. Computer details are read automatically.")
 
-    # Overview metrics are derived only from existing app state and stored history.
+    st.markdown("### Application history")
     cards = [
-        ("Hosts in session", hosts, f"{summary['scans']} scans saved"),
-        ("Packets in session", packets, f"{summary['traffic_runs']} traffic analyses saved"),
-        ("Session alerts", alerts, f"{summary['alerts']} alerts saved"),
-        ("High severity", summary["high"], f"{summary['medium']} medium · {summary['low']} low"),
+        ("Saved scans", summary["scans"], "Stored in this installation"),
+        ("Traffic analyses", summary["traffic_runs"], "Saved analysis records"),
+        ("Saved alerts", summary["alerts"], "Stored detection records"),
+        ("High severity alerts", summary["high"], f'{summary["medium"]} medium · {summary["low"]} low'),
     ]
     columns = st.columns(4)
     for column, (label, value, detail) in zip(columns, cards):
@@ -214,44 +223,36 @@ def page_dashboard():
             unsafe_allow_html=True,
         )
 
-    st.markdown("### Network status")
-    status_left, status_right = st.columns(2)
-    with status_left:
+    st.markdown("### This computer")
+    computer_left, computer_right = st.columns(2)
+    with computer_left:
         st.markdown(
-            """
+            f"""
             <div class="ns-panel">
-              <div class="ns-panel-heading">Local interface</div>
-              <div class="ns-placeholder-value">Not displayed here</div>
-              <div class="ns-panel-note">This dashboard does not inspect or expose your local IP address, MAC address, or Wi-Fi details.</div>
+              <div class="ns-panel-heading">Computer name</div>
+              <div class="ns-placeholder-value">{hostname}</div>
+              <div class="ns-panel-note">Read from the local operating system.</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    with status_right:
+    with computer_right:
         st.markdown(
-            """
+            f"""
             <div class="ns-panel">
-              <div class="ns-panel-heading">Live monitoring</div>
-              <div class="ns-placeholder-value">Not active</div>
-              <div class="ns-panel-note">No background monitoring runs from this overview page. Use the dedicated workspace pages when needed.</div>
+              <div class="ns-panel-heading">Operating system</div>
+              <div class="ns-placeholder-value">{operating_system}</div>
+              <div class="ns-panel-note">Architecture: {architecture} · Python: {python_version}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    st.markdown("### Device inventory")
-    st.caption("This section is intentionally not populated automatically. Review any results you have already collected in Network scanner.")
-    if st.session_state.using_sample:
-        st.info("The sample workspace contains illustrative data. It is not a list of devices on your actual network.")
-    elif hosts:
-        st.info(f"{hosts} host record(s) are available in this session. Open Network scanner to review the collected details.")
-    else:
-        inventory = pd.DataFrame([
-            {"Device": "Router / gateway", "Address": "Not collected", "State": "Awaiting user-collected data"},
-            {"Device": "This computer", "Address": "Hidden", "State": "Local details not shown on dashboard"},
-            {"Device": "Other devices", "Address": "Not collected", "State": "Awaiting user-collected data"},
-        ])
-        st.dataframe(inventory, use_container_width=True, hide_index=True)
+    st.info(
+        "This is a local computer overview, not a live network monitor. "
+        "It does not invent device names or counts, and it does not display your "
+        "private IP address, MAC address, or Wi-Fi name."
+    )
 
     st.markdown("### Recent activity")
     left, right = st.columns(2)
@@ -261,7 +262,7 @@ def page_dashboard():
         if recent_alerts:
             st.dataframe(pd.DataFrame(recent_alerts), use_container_width=True, hide_index=True)
         else:
-            st.caption("No stored alerts yet.")
+            st.caption("No saved alerts yet.")
     with right:
         st.markdown("**Recent scans**")
         scans = get_recent_scans(8)
@@ -271,7 +272,7 @@ def page_dashboard():
                     {
                         "When": scan["created_at"],
                         "Target": scan["target"],
-                        "Hosts": len(json.loads(scan["results"])),
+                        "Hosts recorded": len(json.loads(scan["results"])),
                     }
                     for scan in scans
                 ]),
@@ -279,10 +280,10 @@ def page_dashboard():
                 hide_index=True,
             )
         else:
-            st.caption("No scans stored yet.")
+            st.caption("No saved scans yet.")
 
     if st.session_state.traffic_stats:
-        st.markdown("### Latest protocol mix")
+        st.markdown("### Current session protocol summary")
         chart = _chart(st.session_state.traffic_stats.get("protocols"), "protocol")
         if chart is not None:
             st.bar_chart(chart, x="protocol", y="count", use_container_width=True)
