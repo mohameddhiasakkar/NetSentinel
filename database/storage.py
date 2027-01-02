@@ -1,16 +1,47 @@
+"""SQLite persistence helpers for NetSentinel."""
 
-import sqlite3
 import json
-from pathlib import Path
+import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent / "netsentinel.db"
 
 
+@contextmanager
 def get_connection():
-    connection = sqlite3.connect(DB_PATH)
+    """Yield a connection and guarantee commit/rollback and closure."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
-    return connection
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def _json_text(value, field_name):
+    try:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{field_name} must contain valid JSON-compatible data.") from error
+
+
+def _limit(value, default):
+    if isinstance(value, bool):
+        raise ValueError("Limit must be a positive integer.")
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError("Limit must be a positive integer.") from error
+    if parsed < 1:
+        raise ValueError("Limit must be a positive integer.")
+    return min(parsed, 500)
 
 
 def initialize_database():
@@ -41,41 +72,82 @@ def initialize_database():
 
 
 def save_scan(target, results):
+    if not isinstance(target, str) or not target.strip():
+        raise ValueError("Scan target must be a non-empty string.")
+    if not isinstance(results, list):
+        raise ValueError("Scan results must be a list.")
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO scans (target, results, created_at) VALUES (?, ?, ?)",
-            (target, json.dumps(results), datetime.now(timezone.utc).isoformat())
+            (target.strip(), _json_text(results, "Scan results"),
+             datetime.now(timezone.utc).isoformat())
         )
 
 
 def save_traffic(packets, statistics):
+    if not isinstance(packets, list) or not isinstance(statistics, dict):
+        raise ValueError("Packets must be a list and statistics must be an object.")
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO traffic (packets, statistics, created_at) VALUES (?, ?, ?)",
-            (
-                json.dumps(packets),
-                json.dumps(statistics),
-                datetime.now(timezone.utc).isoformat()
-            )
+            (_json_text(packets, "Packets"), _json_text(statistics, "Statistics"),
+             datetime.now(timezone.utc).isoformat())
         )
 
 
 def save_alert(severity, description, source_ip=None):
+    if not isinstance(severity, str) or not severity.strip():
+        raise ValueError("Alert severity must be a non-empty string.")
+    if not isinstance(description, str) or not description.strip():
+        raise ValueError("Alert description must be a non-empty string.")
+    if source_ip is not None and not isinstance(source_ip, str):
+        raise ValueError("Alert source IP must be a string or None.")
     with get_connection() as conn:
         conn.execute(
             """INSERT INTO alerts
                (severity, description, source_ip, created_at)
                VALUES (?, ?, ?, ?)""",
-            (
-                severity,
-                description,
-                source_ip,
-                datetime.now(timezone.utc).isoformat()
-            )
+            (severity.strip().upper(), description.strip(), source_ip,
+             datetime.now(timezone.utc).isoformat())
         )
 
 
+
+def save_alerts(alerts):
+    """Persist a batch of alerts atomically."""
+    if not isinstance(alerts, list):
+        raise ValueError("Alerts must be a list.")
+
+    rows = []
+    timestamp = datetime.now(timezone.utc).isoformat()
+    for alert in alerts:
+        if not isinstance(alert, dict):
+            raise ValueError("Each alert must be an object.")
+        severity = alert.get("severity")
+        description = alert.get("description")
+        source_ip = alert.get("source_ip")
+        if not isinstance(severity, str) or not severity.strip():
+            raise ValueError("Alert severity must be a non-empty string.")
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError("Alert description must be a non-empty string.")
+        if source_ip is not None and not isinstance(source_ip, str):
+            raise ValueError("Alert source IP must be a string or None.")
+        rows.append((severity.strip().upper(), description.strip(), source_ip, timestamp))
+
+    if not rows:
+        return 0
+
+    with get_connection() as conn:
+        conn.executemany(
+            """INSERT INTO alerts
+               (severity, description, source_ip, created_at)
+               VALUES (?, ?, ?, ?)""",
+            rows,
+        )
+    return len(rows)
+
 def get_recent_scans(limit=20):
+    limit = _limit(limit, 20)
     with get_connection() as conn:
         return [dict(row) for row in conn.execute(
             "SELECT * FROM scans ORDER BY id DESC LIMIT ?", (limit,)
@@ -83,6 +155,7 @@ def get_recent_scans(limit=20):
 
 
 def get_recent_alerts(limit=50):
+    limit = _limit(limit, 50)
     with get_connection() as conn:
         return [dict(row) for row in conn.execute(
             "SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (limit,)

@@ -8,7 +8,7 @@ from database.storage import (
     get_recent_scans,
     get_summary,
     initialize_database,
-    save_alert,
+    save_alerts,
     save_scan,
     save_traffic,
 )
@@ -31,24 +31,28 @@ initialize_database()
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
-    .ns-kicker {
-        color: #8EA0B8;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        margin-bottom: 0.2rem;
-    }
-    .ns-title { font-size: 1.8rem; font-weight: 700; margin: 0; }
-    .ns-card {
-        background: #162033;
-        border: 1px solid #243049;
-        border-radius: 14px;
-        padding: 0.9rem 1rem 0.7rem;
-    }
-    .ns-label { color: #8EA0B8; font-size: 0.82rem; }
-    .ns-value { font-size: 1.7rem; font-weight: 700; line-height: 1.2; }
-    div[data-testid="stSidebar"] { border-right: 1px solid #243049; }
+    :root { --ns-accent:#55D6BE; --ns-muted:#91A4BD; --ns-border:rgba(148,163,184,.16); }
+    .block-container { max-width:1480px; padding-top:1.8rem; padding-bottom:3rem; }
+    [data-testid="stSidebar"] { background:linear-gradient(180deg,#101C2F 0%,#0B1423 100%); border-right:1px solid var(--ns-border); }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label { border-radius:10px; padding:.28rem .45rem; }
+    .ns-brand { font-size:1.25rem; font-weight:800; letter-spacing:-.03em; margin-bottom:.15rem; }
+    .ns-brand span { color:var(--ns-accent); }
+    .ns-kicker { display:inline-block; color:var(--ns-accent); background:rgba(85,214,190,.10); border:1px solid rgba(85,214,190,.20); border-radius:999px; letter-spacing:.10em; text-transform:uppercase; font-size:.68rem; font-weight:700; padding:.28rem .65rem; margin-bottom:.7rem; }
+    .ns-title { font-size:clamp(1.8rem,3vw,2.5rem); font-weight:800; letter-spacing:-.045em; line-height:1.12; margin:0 0 .35rem 0; }
+    .ns-hero { background:linear-gradient(125deg,#172D45 0%,#163B4A 58%,#174B4C 100%); border:1px solid rgba(85,214,190,.20); border-radius:22px; padding:1.7rem 1.8rem; margin:.4rem 0 1.3rem 0; }
+    .ns-hero h2 { font-size:clamp(1.65rem,3vw,2.35rem); line-height:1.12; letter-spacing:-.04em; margin:0 0 .6rem 0; color:#F4FBFF; }
+    .ns-hero p { color:#C5D9E5; font-size:1rem; max-width:760px; margin:0; }
+    .ns-card { background:linear-gradient(155deg,#17283E 0%,#111E31 100%); border:1px solid var(--ns-border); border-radius:16px; padding:1rem 1.05rem; min-height:112px; }
+    .ns-label { color:var(--ns-muted); font-size:.82rem; }
+    .ns-value { font-size:1.85rem; font-weight:800; line-height:1.25; color:#F4F8FC; margin:.18rem 0; }
+    .ns-step { background:rgba(20,34,56,.72); border:1px solid var(--ns-border); border-radius:15px; padding:1rem; min-height:130px; }
+    .ns-step strong { color:#F4F8FC; }
+    div[data-testid="stMetric"] { background:rgba(20,34,56,.72); border:1px solid var(--ns-border); border-radius:14px; padding:.85rem 1rem; }
+    .stButton > button, .stDownloadButton > button { border-radius:11px; font-weight:650; min-height:2.7rem; }
+    .stButton > button[kind="primary"] { box-shadow:0 5px 18px rgba(85,214,190,.13); }
+    div[data-testid="stAlert"] { border-radius:12px; }
+    div[data-testid="stDataFrame"] { border:1px solid var(--ns-border); border-radius:12px; overflow:hidden; }
+    hr { border-color:var(--ns-border); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -72,6 +76,7 @@ def _init_state():
     st.session_state.setdefault("alerts_saved", False)
     st.session_state.setdefault("report_bytes", None)
     st.session_state.setdefault("using_sample", False)
+    st.session_state.setdefault("nav_page", "Start here")
 
 
 def _sample_session():
@@ -227,21 +232,45 @@ def page_dashboard():
 
 
 def page_start():
-    st.markdown('<div class="ns-kicker">Start here</div>', unsafe_allow_html=True)
-    st.markdown('<p class="ns-title">How NetSentinel works</p>', unsafe_allow_html=True)
-    st.write(
-        "NetSentinel is a general network monitoring dashboard. "
-        "It discovers hosts, captures packet metadata, reviews traffic, "
-        "flags unusual activity, and exports a report."
+    st.markdown('<div class="ns-kicker">Welcome to NetSentinel</div>', unsafe_allow_html=True)
+    st.markdown(
+        """
+        <section class="ns-hero">
+            <h2>Your network. Your visibility. One workspace.</h2>
+            <p>
+                Explore network activity, review traffic insights, understand alerts,
+                and create clear reports from one friendly dashboard.
+            </p>
+        </section>
+        """,
+        unsafe_allow_html=True,
     )
-    st.caption("User: Mohamed Dhia Sakkar · All rights reserved")
 
-    if st.button("Load sample session", type="primary"):
-        _sample_session()
-        st.success("Sample session loaded.")
+    action_col, info_col = st.columns([1.05, 1.4], gap="large")
+    with action_col:
+        st.subheader("Get started")
+        st.write("New here? Load a sample session to explore the app without live capture.")
+        if st.button("Load sample workspace", type="primary", use_container_width=True):
+            _sample_session()
+            st.success("Sample workspace is ready. Open Dashboard or Threat detection.")
+        if st.session_state.using_sample:
+            st.caption("Sample data is active in this browser session.")
+    with info_col:
+        st.subheader("A simple workflow")
+        steps = st.columns(3)
+        for column, number, heading, detail in [
+            (steps[0], "01", "Collect", "Use sample data or an available local feature."),
+            (steps[1], "02", "Understand", "Review traffic summaries and detection results."),
+            (steps[2], "03", "Share", "Generate a JSON report for your records."),
+        ]:
+            column.markdown(
+                f'<div class="ns-step"><span class="ns-kicker">{number}</span>'
+                f'<br><strong>{heading}</strong><p>{detail}</p></div>',
+                unsafe_allow_html=True,
+            )
 
-    if st.session_state.using_sample:
-        st.caption("Sample data is loaded for this session.")
+    st.divider()
+    st.caption("NetSentinel · A local-first network monitoring workspace")
 
 
 def page_scanner():
@@ -325,6 +354,7 @@ def page_capture():
             st.session_state.traffic_stats = {}
             st.session_state.alerts = []
             st.session_state.alerts_saved = False
+            st.session_state.report_bytes = None
             st.session_state.using_sample = False
             st.success(f"Captured {len(packets)} IP packet(s).")
         except Exception as error:
@@ -426,21 +456,26 @@ def page_detection():
                     sensitive_ports=watched,
                 )
                 st.session_state.alerts_saved = False
-                st.success(f"Analysis finished with {len(st.session_state.alerts)} alert(s).")
+                saved_count = save_alerts(st.session_state.alerts)
+                st.session_state.alerts_saved = True
+                st.session_state.report_bytes = None
+                st.success(
+                    f"Analysis finished with {len(st.session_state.alerts)} alert(s); "
+                    f"{saved_count} saved to history."
+                )
             except ValueError as error:
-                st.error(f"Extra ports must be numbers separated by commas. {error}")
+                st.error(
+                    "Could not complete detection. Check the extra-port values "
+                    f"and try again. Details: {error}"
+                )
+            except Exception as error:
+                st.error(f"Could not complete detection or save its results: {error}")
 
     alerts = st.session_state.alerts
     _render_alerts(alerts)
 
-    if alerts and not st.session_state.alerts_saved:
-        if st.button("Save alerts"):
-            for alert in alerts:
-                save_alert(alert["severity"], alert["description"], alert.get("source_ip"))
-            st.session_state.alerts_saved = True
-            st.success("Alerts saved.")
-    elif alerts and st.session_state.alerts_saved:
-        st.caption("These alerts are already stored.")
+    if alerts and st.session_state.alerts_saved:
+        st.caption("These alerts were saved to stored history automatically.")
 
 
 def page_reports():
@@ -448,16 +483,23 @@ def page_reports():
     st.markdown('<p class="ns-title">Security report</p>', unsafe_allow_html=True)
 
     if st.button("Generate report", type="primary"):
-        stats = st.session_state.traffic_stats or analyze_traffic(st.session_state.packets)
-        st.session_state.traffic_stats = stats
-        report = generate_report(
-            st.session_state.scan_results,
-            stats,
-            st.session_state.alerts,
-        )
-        export_report(report)
-        st.session_state.report_bytes = json.dumps(report, indent=4).encode("utf-8")
-        st.success("Report ready. A copy was also written to reports/netsentinel_report.json.")
+        try:
+            stats = st.session_state.traffic_stats or analyze_traffic(st.session_state.packets)
+            st.session_state.traffic_stats = stats
+            report = generate_report(
+                st.session_state.scan_results,
+                stats,
+                st.session_state.alerts,
+            )
+            report_path = export_report(report)
+            st.session_state.report_bytes = json.dumps(
+                report, indent=4, ensure_ascii=False, allow_nan=False
+            ).encode("utf-8")
+            st.success("Report generated successfully.")
+            st.caption(f"Saved report: {report_path}")
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            st.session_state.report_bytes = None
+            st.error(f"Could not generate report: {error}")
 
     report_bytes = st.session_state.report_bytes
     if not report_bytes:
@@ -481,10 +523,14 @@ def page_reports():
 _init_state()
 
 with st.sidebar:
-    st.markdown("### 🛡️ NetSentinel")
-    st.caption("Mohamed Dhia Sakkar · All rights reserved")
+    st.markdown(
+        '<div class="ns-brand">🛡️ Net<span>Sentinel</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.caption("Network visibility, made clearer.")
+    st.divider()
     page = st.radio(
-        "Module",
+        "WORKSPACE",
         [
             "Start here",
             "Dashboard",
@@ -494,14 +540,14 @@ with st.sidebar:
             "Threat detection",
             "Reports",
         ],
+        key="nav_page",
         label_visibility="collapsed",
     )
     st.divider()
     summary = get_summary()
-    st.caption(
-        f"Stored · {summary['scans']} scans · {summary['alerts']} alerts · "
-        f"{len(list_interfaces())} interfaces"
-    )
+    st.caption("STORED HISTORY")
+    st.caption(f"{summary['scans']} scans · {summary['alerts']} alerts")
+    st.caption("When launched locally, data is stored on this computer.")
 
 pages = {
     "Start here": page_start,
