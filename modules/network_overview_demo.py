@@ -32,7 +32,7 @@ def page_network_overview_demo():
         {"Device": "workstation.local", "IP address": "10.0.0.15", "MAC address": "02:00:00:00:00:15", "Vendor": "Demo vendor", "Status": "Online"},
         {"Device": "This computer", "IP address": "10.0.0.42", "MAC address": "02:00:00:00:00:42", "Vendor": "Demo vendor", "Status": "Online"},
         {"Device": "Smart-TV-LivingRoom", "IP address": "10.0.0.88", "MAC address": "02:00:00:00:00:88", "Vendor": "Demo vendor", "Status": "Offline"},
-        {"Device": "Phone-Demo-01", "IP address": "10.0.0.211", "MAC address": "02:00:00:00:00:211", "Vendor": "Demo vendor", "Status": "Online"},
+        {"Device": "Phone-Demo-01", "IP address": "10.0.0.211", "MAC address": "02:00:00:00:02:11", "Vendor": "Demo vendor", "Status": "Online"},
     ]
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
