@@ -1,9 +1,4 @@
-"""Automatic, read-only local computer overview.
-
-The local agent exposes basic information about the computer running the browser.
-This page intentionally does not collect Wi-Fi credentials, enumerate LAN devices,
-or run network scans.
-"""
+"""Automatic, read-only local computer overview."""
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -13,7 +8,7 @@ def page_network_overview_demo():
     st.markdown('<p class="ns-title">This computer</p>', unsafe_allow_html=True)
     st.caption(
         "NetSentinel reads supported system information from the local agent. "
-        "No manual inventory is required."
+        "When launched with run.sh or run.bat, the agent starts automatically."
     )
 
     components.html(
@@ -31,12 +26,17 @@ def page_network_overview_demo():
             <div id="ns-adapters" style="font-size:13px;opacity:.85">Waiting for local agent…</div>
           </section>
           <section style="margin-top:12px;padding:15px;border:1px solid rgba(140,160,180,.28);border-radius:12px">
-            <div style="font-weight:700;margin-bottom:8px">Network information availability</div>
+            <div style="font-weight:700;margin-bottom:10px">Installed security utilities</div>
+            <div id="ns-tools" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px"></div>
+            <div style="font-size:12px;opacity:.7;margin-top:9px">NetSentinel checks installation and version only. It does not launch scans or packet captures automatically.</div>
+          </section>
+          <section style="margin-top:12px;padding:15px;border:1px solid rgba(140,160,180,.28);border-radius:12px">
+            <div style="font-weight:700;margin-bottom:8px">Information availability</div>
             <div style="font-size:13px;line-height:1.65">
-              <div>Computer and operating-system details: <strong>Automatic</strong></div>
-              <div>CPU, memory and system storage: <strong>Automatic</strong></div>
+              <div>Computer, OS, CPU, memory and storage: <strong>Automatic</strong></div>
               <div>Network adapter names: <strong>Automatic</strong></div>
-              <div>Wi-Fi name, router details and other LAN devices: <strong>Not collected by this version</strong></div>
+              <div>Wi-Fi name and router information: <strong>Not available in this build</strong></div>
+              <div>Other LAN devices: <strong>Not collected</strong></div>
             </div>
           </section>
           <p style="font-size:12px;opacity:.7;margin-top:14px">
@@ -51,6 +51,7 @@ def page_network_overview_demo():
           const errorEl = document.getElementById("ns-error");
           const detailsEl = document.getElementById("ns-details");
           const adaptersEl = document.getElementById("ns-adapters");
+          const toolsEl = document.getElementById("ns-tools");
           const esc = value => String(value ?? "Unavailable").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
           function card(label, value, note) {
             return '<div style="padding:14px;border:1px solid rgba(140,160,180,.28);border-radius:12px"><div style="font-size:12px;opacity:.7">' + esc(label) + '</div><div style="font-size:18px;font-weight:700;margin-top:6px;overflow-wrap:anywhere">' + esc(value) + '</div><div style="font-size:11px;opacity:.65;margin-top:5px">' + esc(note || "") + '</div></div>';
@@ -73,13 +74,20 @@ def page_network_overview_demo():
               ].join("");
               const names = Array.isArray(data.network_adapters) ? data.network_adapters : [];
               adaptersEl.textContent = names.length ? names.join(" · ") : "No adapter names reported";
+              const tools = data.tools || {};
+              toolsEl.innerHTML = ["nmap", "wireshark", "tshark"].map(name => {
+                const item = tools[name] || {};
+                const state = item.installed ? "Installed" : "Not installed";
+                return card(name === "tshark" ? "TShark (CLI)" : name[0].toUpperCase() + name.slice(1), state, item.version || "Status unavailable");
+              }).join("");
               statusEl.textContent = "● Connected · updated " + new Date().toLocaleTimeString();
             } catch (error) {
               statusEl.textContent = "○ Local agent unavailable";
               errorEl.style.display = "block";
-              errorEl.textContent = "Start the local agent on this computer with: python agent/netsentinel_agent.py. " + error.message;
+              errorEl.textContent = "If you launched the app manually, start the agent with: python agent/netsentinel_agent.py. " + error.message;
               detailsEl.innerHTML = "";
               adaptersEl.textContent = "Unavailable until the local agent is running.";
+              toolsEl.innerHTML = "";
             }
           }
           document.getElementById("ns-refresh").addEventListener("click", refresh);
@@ -88,15 +96,19 @@ def page_network_overview_demo():
         })();
         </script>
         """,
-        height=650,
+        height=790,
         scrolling=False,
     )
 
     with st.expander("Privacy and collection details"):
         st.markdown(
-            "- Automatically reads computer name, OS, CPU, memory, storage and adapter names.\n"
-            "- The agent listens only on loopback (127.0.0.1).\n"
-            "- The page does not collect Wi-Fi passwords, IP/MAC addresses, files, processes, "
-            "packet contents, or details about other devices.\n"
+            "- Automatically reads computer name, OS, CPU, memory, storage and adapter names.
+"
+            "- Checks whether Nmap, Wireshark and TShark are installed and reads their version strings.
+"
+            "- The agent listens only on loopback (127.0.0.1).
+"
+            "- It does not automatically scan networks, capture traffic, collect credentials, or enumerate LAN devices.
+"
             "- The browser displays the local response; it is not sent to the hosted dashboard."
         )
