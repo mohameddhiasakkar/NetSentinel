@@ -2,41 +2,80 @@ import pandas as pd
 import streamlit as st
 
 
+REQUIRED_COLUMNS = ["Device", "IP address", "MAC address", "Vendor", "Status"]
+
+
 def page_network_overview_demo():
-    """Illustrative network inventory; does not inspect or discover devices."""
-    st.markdown('<div class="ns-kicker">NETWORK OVERVIEW · DEMO</div>', unsafe_allow_html=True)
-    st.markdown('<p class="ns-title">Live network</p>', unsafe_allow_html=True)
-    st.caption("A visual preview using fictional data. It does not read your Wi-Fi details or discover devices.")
+    """Display only an inventory explicitly supplied by the current user."""
+    st.markdown('<div class="ns-kicker">NETWORK INVENTORY</div>', unsafe_allow_html=True)
+    st.markdown('<p class="ns-title">Your network inventory</p>', unsafe_allow_html=True)
+    st.caption(
+        "This page never displays fictional devices or scans a network. "
+        "Upload an inventory file you created or are authorized to use."
+    )
 
-    st.info("Demo data only — replace these examples with an inventory file you have permission to use.")
+    st.info(
+        "Automatic Wi-Fi and device discovery is not available in a hosted browser. "
+        "A website on Render cannot inspect a visitor's private Wi-Fi network. "
+        "This page therefore shows only data you explicitly provide."
+    )
 
-    a, b, c, d = st.columns(4)
-    cards = [
-        (a, "Network name (SSID)", "Demo-WiFi-5G", "Example only"),
-        (b, "This computer", "DESKTOP-DEMO", "Example device name"),
-        (c, "Subnet", "10.0.0.0/24", "Private range · example"),
-        (d, "Gateway", "10.0.0.1", "Example default route"),
-    ]
-    for col, label, value, note in cards:
-        col.markdown(
-            f'<div class="ns-card"><div class="ns-label">{label}</div>'
-            f'<div class="ns-value" style="font-size:1.25rem">{value}</div>'
-            f'<div class="ns-label">{note}</div></div>',
-            unsafe_allow_html=True,
+    uploaded = st.file_uploader(
+        "Upload your network inventory (CSV)",
+        type=["csv"],
+        help=(
+            "Expected columns: Device, IP address, MAC address, Vendor, Status. "
+            "The file is read for this session and is not written to NetSentinel's database."
+        ),
+    )
+
+    if uploaded is None:
+        st.markdown("### Device inventory")
+        st.caption("No inventory loaded.")
+        st.markdown(
+            """
+            **CSV format**
+
+            Include these column names in your file:
+
+            - `Device`
+            - `IP address`
+            - `MAC address`
+            - `Vendor`
+            - `Status`
+
+            You can leave fields blank when the information is unknown.
+            """
         )
+        return
 
+    try:
+        inventory = pd.read_csv(uploaded, dtype=str).fillna("")
+    except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
+        st.error(f"Could not read this CSV file: {error}")
+        return
+
+    missing = [column for column in REQUIRED_COLUMNS if column not in inventory.columns]
+    if missing:
+        st.error("The CSV is missing required columns: " + ", ".join(missing))
+        st.caption("Please use the column names shown above, then upload the file again.")
+        return
+
+    inventory = inventory[REQUIRED_COLUMNS]
     st.markdown("### Device inventory")
-    st.caption("Fictional sample records to demonstrate the layout.")
-    rows = [
-        {"Device": "Gateway", "IP address": "10.0.0.1", "MAC address": "02:00:00:00:00:01", "Vendor": "Demo vendor", "Status": "Online"},
-        {"Device": "workstation.local", "IP address": "10.0.0.15", "MAC address": "02:00:00:00:00:15", "Vendor": "Demo vendor", "Status": "Online"},
-        {"Device": "This computer", "IP address": "10.0.0.42", "MAC address": "02:00:00:00:00:42", "Vendor": "Demo vendor", "Status": "Online"},
-        {"Device": "Smart-TV-LivingRoom", "IP address": "10.0.0.88", "MAC address": "02:00:00:00:00:88", "Vendor": "Demo vendor", "Status": "Offline"},
-        {"Device": "Phone-Demo-01", "IP address": "10.0.0.211", "MAC address": "02:00:00:00:02:11", "Vendor": "Demo vendor", "Status": "Online"},
-    ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    first, second = st.columns(2)
+    first.metric("Records loaded", len(inventory))
+    second.metric(
+        "Online records",
+        int(inventory["Status"].str.strip().str.lower().isin(["online", "up", "active"]).sum()),
+    )
 
-    st.caption("Example refresh: manual · Last updated: not applicable · 5 fictional devices")
-    st.divider()
-    st.markdown("### Use your own inventory")
-    st.write("You can prepare a CSV with columns: Device, IP address, MAC address, Vendor, Status. This preview currently displays sample data only.")
+    if inventory.empty:
+        st.info("The uploaded inventory contains no device records.")
+    else:
+        st.dataframe(inventory, use_container_width=True, hide_index=True)
+
+    st.caption(
+        "Inventory source: user-uploaded CSV · Session only · "
+        "No network scan or background monitoring was performed."
+    )
