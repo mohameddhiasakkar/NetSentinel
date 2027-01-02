@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -126,6 +127,37 @@ def _memory_bytes() -> tuple[int | None, int | None]:
     return None, None
 
 
+def _uptime_seconds() -> int | None:
+    """Return system uptime without collecting user activity."""
+    if sys.platform.startswith("linux"):
+        try:
+            return max(0, int(float(Path("/proc/uptime").read_text().split()[0])))
+        except (OSError, ValueError, IndexError):
+            return None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            return max(0, int(ctypes.windll.kernel32.GetTickCount64() // 1000))
+        except (AttributeError, OSError):
+            return None
+    if sys.platform == "darwin":
+        # The agent process monotonic clock is a safe lower-bound fallback.
+        return max(0, int(time.monotonic()))
+    return None
+
+
+def _os_pretty_name() -> str:
+    """Read the distribution label from the standard Linux release file."""
+    if sys.platform.startswith("linux"):
+        try:
+            for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')[:160]
+        except OSError:
+            pass
+    return platform.platform()[:160] or "Unknown"
+
+
 def _human_bytes(value: int | None) -> str:
     if value is None:
         return "Unavailable"
@@ -169,6 +201,24 @@ def collect_system_info() -> dict:
         adapters = sorted({name for _, name in socket.if_nameindex() if name})[:20]
     except OSError:
         adapters = []
+    memory_used = (
+        max(0, total_memory - available_memory)
+        if total_memory is not None and available_memory is not None
+        else None
+    )
+    disk_used = (
+        max(0, disk.total - disk.free)
+        if "disk" in locals()
+        else None
+    )
+    load_average = None
+    get_load_average = getattr(os, "getloadavg", None)
+    if get_load_average:
+        try:
+            load_average = [round(float(value), 2) for value in get_load_average()]
+        except (OSError, ValueError):
+            pass
+
     tools = {
         "nmap": _tool_version(("nmap",), ("--version",)),
         "wireshark": _tool_version(("wireshark", "Wireshark"), ("--version",)),
@@ -176,17 +226,22 @@ def collect_system_info() -> dict:
     }
     return {
         "service": "NetSentinel Local Agent",
-        "schema_version": 1,
+        "schema_version": 2,
         "computer_name": socket.gethostname()[:128] or "Unavailable",
         "operating_system": platform.system() or "Unknown",
         "os_version": platform.release() or "Unknown",
+        "os_pretty_name": _os_pretty_name(),
         "architecture": platform.machine() or "Unknown",
         "cpu_model": _cpu_model(),
         "cpu_cores": os.cpu_count() or 0,
         "memory_total": _human_bytes(total_memory),
         "memory_available": _human_bytes(available_memory),
+        "memory_used": _human_bytes(memory_used),
         "disk_total": disk_total,
         "disk_free": disk_free,
+        "disk_used": _human_bytes(disk_used),
+        "uptime_seconds": _uptime_seconds(),
+        "load_average": load_average,
         "network_adapters": adapters,
         "tools": tools,
     }
