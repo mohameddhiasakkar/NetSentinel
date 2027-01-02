@@ -59,14 +59,36 @@ def page_network_overview_demo():
 
         st.subheader("Network adapters")
         adapters = data.get("network_adapters")
-        if isinstance(adapters, list) and adapters:
+        # Accept the agent's current list-of-names schema and fail visibly for
+        # missing or unexpected values instead of rendering an empty section.
+        if isinstance(adapters, (list, tuple)):
+            adapter_names = [
+                str(name).strip()
+                for name in adapters
+                if isinstance(name, (str, int)) and str(name).strip()
+            ]
+        else:
+            adapter_names = []
+
+        if adapter_names:
+            adapter_table = pd.DataFrame(
+                [
+                    {"Interface name": name, "Details": "Name reported by the local agent"}
+                    for name in adapter_names
+                ]
+            )
             st.dataframe(
-                pd.DataFrame([{"Interface name": name, "Interface type": "Unavailable"} for name in adapters]),
+                adapter_table,
                 use_container_width=True,
                 hide_index=True,
             )
+            st.caption(f"{len(adapter_names)} interface name(s) reported.")
         else:
-            st.info("Network adapter information is unavailable on this system.")
+            st.info(
+                "No network adapter names were returned by the local agent. "
+                "Restart the agent and refresh this page. The dashboard will not "
+                "guess adapter names."
+            )
 
         st.subheader("Wi-Fi information")
         wifi_left, wifi_right = st.columns(2)
