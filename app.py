@@ -253,9 +253,6 @@ def page_start():
         if st.button("Load sample workspace", type="primary", use_container_width=True):
             _sample_session()
             st.success("Sample workspace is ready. Open Dashboard or Threat detection.")
-        if st.button("Open dashboard", use_container_width=True):
-            st.session_state.nav_page = "Dashboard"
-            st.rerun()
         if st.session_state.using_sample:
             st.caption("Sample data is active in this browser session.")
     with info_col:
@@ -550,7 +547,7 @@ with st.sidebar:
     summary = get_summary()
     st.caption("STORED HISTORY")
     st.caption(f"{summary['scans']} scans · {summary['alerts']} alerts")
-    st.caption("Run locally for device-local data and settings.")
+    st.caption("When launched locally, data is stored on this computer.")
 
 pages = {
     "Start here": page_start,
