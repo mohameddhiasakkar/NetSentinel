@@ -20,7 +20,7 @@ def _read_local_agent():
     )
     with urllib.request.urlopen(request, timeout=3) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    if payload.get("service") != "NetSentinel Local Agent" or payload.get("schema_version") != 1:
+    if payload.get("service") != "NetSentinel Local Agent" or payload.get("schema_version") != 2:
         raise ValueError("The local agent returned an unsupported response.")
     return payload
 
@@ -43,13 +43,28 @@ def page_network_overview_demo():
             ("Computer name", data.get("computer_name")),
             ("Operating system", data.get("operating_system")),
             ("OS version / kernel", data.get("os_version")),
+            ("Linux distribution / platform", data.get("os_pretty_name")),
             ("Processor", data.get("cpu_model")),
             ("Logical CPU cores", data.get("cpu_cores")),
             ("Architecture", data.get("architecture")),
             ("Total memory", data.get("memory_total")),
             ("Available memory", data.get("memory_available")),
+            ("Used memory", data.get("memory_used")),
             ("System storage", data.get("disk_total")),
+            ("Used storage", data.get("disk_used")),
             ("Free storage", data.get("disk_free")),
+            ("System uptime", (
+                f"{int(data.get('uptime_seconds')) // 86400}d "
+                f"{(int(data.get('uptime_seconds')) % 86400) // 3600}h "
+                f"{(int(data.get('uptime_seconds')) % 3600) // 60}m"
+                if isinstance(data.get("uptime_seconds"), (int, float))
+                else "Unavailable"
+            )),
+            ("CPU load average (1 / 5 / 15 min)", (
+                " / ".join(str(value) for value in data.get("load_average", []))
+                if isinstance(data.get("load_average"), list) and data.get("load_average")
+                else "Unavailable"
+            )),
         ]
         for start in range(0, len(cards), 2):
             cols = st.columns(2)
