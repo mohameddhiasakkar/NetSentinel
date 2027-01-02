@@ -189,6 +189,36 @@ def _tool_version(candidates: tuple[str, ...], version_args: tuple[str, ...]) ->
         return {"installed": True, "version": "Installed; version check unavailable"}
 
 
+def _network_info() -> dict:
+    """Read this computer's assigned IPv4 address and default gateway."""
+    result = {"local_ipv4": "Unavailable", "network_interface": "Unavailable", "default_gateway": "Unavailable"}
+    if not sys.platform.startswith("linux"):
+        return result
+    addresses = _read_command(["ip", "-o", "-4", "addr", "show", "scope", "global"])
+    if addresses:
+        for line in addresses.splitlines():
+            parts = line.split()
+            if "inet" not in parts:
+                continue
+            try:
+                interface = parts[1]
+                address = parts[parts.index("inet") + 1].split("/", 1)[0]
+                if interface != "lo":
+                    result["local_ipv4"] = address
+                    result["network_interface"] = interface
+                    break
+            except (ValueError, IndexError):
+                continue
+    routes = _read_command(["ip", "route", "show", "default"])
+    if routes:
+        for line in routes.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[0] == "default" and parts[1] == "via":
+                result["default_gateway"] = parts[2]
+                break
+    return result
+
+
 def _wifi_info() -> dict:
     """Read only the currently connected Wi-Fi link; do not scan nearby networks."""
     unavailable = {"wifi_ssid": "Unavailable", "wifi_signal": "Unavailable"}
@@ -225,6 +255,7 @@ def _wifi_info() -> dict:
 def collect_system_info() -> dict:
     total_memory, available_memory = _memory_bytes()
     wifi = _wifi_info()
+    network = _network_info()
     drive = os.environ.get("SystemDrive", "C:\\") if sys.platform == "win32" else "/"
     try:
         disk = shutil.disk_usage(drive)
@@ -260,7 +291,7 @@ def collect_system_info() -> dict:
     }
     return {
         "service": "NetSentinel Local Agent",
-        "schema_version": 3,
+        "schema_version": 4,
         "computer_name": socket.gethostname()[:128] or "Unavailable",
         "operating_system": platform.system() or "Unknown",
         "os_version": platform.release() or "Unknown",
@@ -277,6 +308,7 @@ def collect_system_info() -> dict:
         "uptime_seconds": _uptime_seconds(),
         "load_average": load_average,
         "network_adapters": adapters,
+        **network,
         **wifi,
         "tools": tools,
     }
