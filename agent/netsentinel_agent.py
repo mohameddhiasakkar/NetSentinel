@@ -1,0 +1,185 @@
+"""Read-only NetSentinel Local Agent.
+
+Binds to loopback only and exposes a fixed, non-sensitive system-information schema.
+No network scanning, address collection, file access, or remote command execution.
+"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import shutil
+import socket
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+HOST = "127.0.0.1"
+PORT = 8765
+DEFAULT_ORIGINS = {
+    "https://netsentinel-aay9.onrender.com",
+    "http://localhost:8501",
+    "http://127.0.0.1:8501",
+}
+
+
+def _allowed_origins() -> set[str]:
+    configured = os.environ.get("NETSENTINEL_ALLOWED_ORIGINS", "")
+    if not configured.strip():
+        return DEFAULT_ORIGINS
+    return {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
+
+
+def _cpu_model() -> str:
+    model = platform.processor().strip()
+    if model:
+        return model[:160]
+    if sys.platform.startswith("linux"):
+        try:
+            for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                    return line.split(":", 1)[1].strip()[:160] or "Unavailable"
+        except OSError:
+            pass
+    return "Unavailable"
+
+
+def _memory_bytes() -> tuple[int | None, int | None]:
+    if sys.platform.startswith("linux"):
+        try:
+            values = {}
+            for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+                key, value = line.split(":", 1)
+                if key in {"MemTotal", "MemAvailable"}:
+                    values[key] = int(value.strip().split()[0]) * 1024
+            return values.get("MemTotal"), values.get("MemAvailable")
+        except (OSError, ValueError, IndexError):
+            return None, None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+            status = MEMORYSTATUSEX()
+            status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return int(status.ullTotalPhys), int(status.ullAvailPhys)
+        except (AttributeError, OSError):
+            pass
+    return None, None
+
+
+def _human_bytes(value: int | None) -> str:
+    if value is None:
+        return "Unavailable"
+    amount = float(value)
+    for unit in ("B", "KB", "GB", "TB", "PB"):
+        if amount < 1024 or unit == "PB":
+            return f"{amount:.1f} {unit}"
+        amount /= 1024
+    return "Unavailable"
+
+
+def collect_system_info() -> dict:
+    total_memory, available_memory = _memory_bytes()
+    drive = os.environ.get("SystemDrive", "C:\\") if sys.platform == "win32" else "/"
+    try:
+        disk = shutil.disk_usage(drive)
+        disk_total, disk_free = _human_bytes(disk.total), _human_bytes(disk.free)
+    except OSError:
+        disk_total, disk_free = "Unavailable", "Unavailable"
+    try:
+        adapters = sorted({name for _, name in socket.if_nameindex() if name})[:20]
+    except OSError:
+        adapters = []
+    return {
+        "service": "NetSentinel Local Agent",
+        "schema_version": 1,
+        "computer_name": socket.gethostname()[:128] or "Unavailable",
+        "operating_system": platform.system() or "Unknown",
+        "os_version": platform.release() or "Unknown",
+        "architecture": platform.machine() or "Unknown",
+        "cpu_model": _cpu_model(),
+        "cpu_cores": os.cpu_count() or 0,
+        "memory_total": _human_bytes(total_memory),
+        "memory_available": _human_bytes(available_memory),
+        "disk_total": disk_total,
+        "disk_free": disk_free,
+        "network_adapters": adapters,
+    }
+
+
+class AgentHandler(BaseHTTPRequestHandler):
+    server_version = "NetSentinelLocalAgent/1"
+
+    def _origin(self) -> str | None:
+        origin = self.headers.get("Origin", "").rstrip("/")
+        return origin if origin and origin in _allowed_origins() else None
+
+    def _send(self, status: int, payload: dict, origin: str | None = None) -> None:
+        body = json.dumps(payload, ensure_ascii=True).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self) -> None:
+        origin = self._origin()
+        if not origin:
+            self._send(403, {"error": "Origin not allowed"})
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "300")
+        self.send_header("Vary", "Origin")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        if self.client_address[0] not in {"127.0.0.1", "::1"}:
+            self._send(403, {"error": "Loopback clients only"})
+            return
+        if self.headers.get("Host", "") not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
+            self._send(403, {"error": "Invalid host"})
+            return
+        if urlparse(self.path).path != "/api/v1/system":
+            self._send(404, {"error": "Not found"})
+            return
+        origin = self._origin()
+        if not origin:
+            self._send(403, {"error": "Origin not allowed"})
+            return
+        self._send(200, collect_system_info(), origin)
+
+    def log_message(self, format: str, *args) -> None:
+        return
+
+
+def main() -> None:
+    server = ThreadingHTTPServer((HOST, PORT), AgentHandler)
+    print(f"NetSentinel Local Agent listening on http://{HOST}:{PORT}")
+    print("Read-only local system information endpoint. Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping NetSentinel Local Agent.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
