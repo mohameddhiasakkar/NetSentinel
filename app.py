@@ -17,6 +17,7 @@ from modules.packet_capture import capture_packets, list_interfaces
 from modules.report_generator import export_report, generate_report
 from modules.scanner import scan_network
 from modules.traffic_analyzer import analyze_traffic
+from modules.network_overview_demo import page_network_overview_demo
 
 
 st.set_page_config(
@@ -589,6 +590,7 @@ with st.sidebar:
         "WORKSPACE",
         [
             "Dashboard",
+            "Live network (demo)",
             "Network scanner",
             "Packet capture",
             "Traffic analysis",
@@ -611,6 +613,7 @@ with st.sidebar:
 
 pages = {
     "Dashboard": page_dashboard,
+    "Live network (demo)": page_network_overview_demo,
     "Network scanner": page_scanner,
     "Packet capture": page_capture,
     "Traffic analysis": page_analysis,
