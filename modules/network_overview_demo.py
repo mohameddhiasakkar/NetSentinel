@@ -1,81 +1,58 @@
-import pandas as pd
+"""Local computer information for the NetSentinel workspace.
+
+This page displays basic host metadata only. It does not inspect Wi-Fi,
+enumerate network devices, scan addresses, or capture traffic.
+"""
+
+import platform
+import socket
+import sys
+from pathlib import Path
+
 import streamlit as st
 
 
-REQUIRED_COLUMNS = ["Device", "IP address", "MAC address", "Vendor", "Status"]
-
-
 def page_network_overview_demo():
-    """Display only an inventory explicitly supplied by the current user."""
-    st.markdown('<div class="ns-kicker">NETWORK INVENTORY</div>', unsafe_allow_html=True)
-    st.markdown('<p class="ns-title">Your network inventory</p>', unsafe_allow_html=True)
+    st.markdown('<div class="ns-kicker">LOCAL WORKSPACE</div>', unsafe_allow_html=True)
+    st.markdown('<p class="ns-title">This computer</p>', unsafe_allow_html=True)
     st.caption(
-        "This page never displays fictional devices or scans a network. "
-        "Upload an inventory file you created or are authorized to use."
+        "Information is read automatically from the computer running NetSentinel. "
+        "No sample devices or invented network details are displayed."
     )
-
-    st.info(
-        "Automatic Wi-Fi and device discovery is not available in a hosted browser. "
-        "A website on Render cannot inspect a visitor's private Wi-Fi network. "
-        "This page therefore shows only data you explicitly provide."
-    )
-
-    uploaded = st.file_uploader(
-        "Upload your network inventory (CSV)",
-        type=["csv"],
-        help=(
-            "Expected columns: Device, IP address, MAC address, Vendor, Status. "
-            "The file is read for this session and is not written to NetSentinel's database."
-        ),
-    )
-
-    if uploaded is None:
-        st.markdown("### Device inventory")
-        st.caption("No inventory loaded.")
-        st.markdown(
-            """
-            **CSV format**
-
-            Include these column names in your file:
-
-            - `Device`
-            - `IP address`
-            - `MAC address`
-            - `Vendor`
-            - `Status`
-
-            You can leave fields blank when the information is unknown.
-            """
-        )
-        return
 
     try:
-        inventory = pd.read_csv(uploaded, dtype=str).fillna("")
-    except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
-        st.error(f"Could not read this CSV file: {error}")
-        return
+        hostname = socket.gethostname() or "Unavailable"
+    except OSError:
+        hostname = "Unavailable"
 
-    missing = [column for column in REQUIRED_COLUMNS if column not in inventory.columns]
-    if missing:
-        st.error("The CSV is missing required columns: " + ", ".join(missing))
-        st.caption("Please use the column names shown above, then upload the file again.")
-        return
+    system = platform.system() or "Unknown"
+    release = platform.release() or "Unknown"
+    machine = platform.machine() or "Unknown"
+    python_version = platform.python_version()
+    project_folder = str(Path(__file__).resolve().parent.parent)
 
-    inventory = inventory[REQUIRED_COLUMNS]
-    st.markdown("### Device inventory")
-    first, second = st.columns(2)
-    first.metric("Records loaded", len(inventory))
-    second.metric(
-        "Online records",
-        int(inventory["Status"].str.strip().str.lower().isin(["online", "up", "active"]).sum()),
+    st.markdown("### Computer information")
+    first, second, third = st.columns(3)
+    first.metric("Computer name", hostname)
+    second.metric("Operating system", system)
+    third.metric("OS version", release)
+
+    left, right = st.columns(2)
+    with left:
+        st.markdown("#### Runtime")
+        st.write({"Python": python_version, "Architecture": machine})
+    with right:
+        st.markdown("#### Application")
+        st.write({"Mode": "Local process", "Project folder": project_folder})
+
+    st.divider()
+    st.markdown("### Network information")
+    st.info(
+        "This page currently reports computer details only. It does not read the "
+        "connected Wi-Fi name, IP configuration, gateway, or other devices. "
+        "A hosted Render instance cannot access a visitor's private network."
     )
-
-    if inventory.empty:
-        st.info("The uploaded inventory contains no device records.")
-    else:
-        st.dataframe(inventory, use_container_width=True, hide_index=True)
-
     st.caption(
-        "Inventory source: user-uploaded CSV · Session only · "
-        "No network scan or background monitoring was performed."
+        "Privacy: these host details are displayed in this local session only. "
+        "They are not written to the NetSentinel database by this page."
     )
