@@ -8,7 +8,7 @@ from database.storage import (
     get_recent_scans,
     get_summary,
     initialize_database,
-    save_alert,
+    save_alerts,
     save_scan,
     save_traffic,
 )
@@ -426,21 +426,21 @@ def page_detection():
                     sensitive_ports=watched,
                 )
                 st.session_state.alerts_saved = False
-                st.success(f"Analysis finished with {len(st.session_state.alerts)} alert(s).")
+                saved_count = save_alerts(st.session_state.alerts)
+                st.session_state.alerts_saved = True
+                st.session_state.report_bytes = None
+                st.success(
+                    f"Analysis finished with {len(st.session_state.alerts)} alert(s); "
+                    f"{saved_count} saved to history."
+                )
             except ValueError as error:
                 st.error(f"Extra ports must be numbers separated by commas. {error}")
 
     alerts = st.session_state.alerts
     _render_alerts(alerts)
 
-    if alerts and not st.session_state.alerts_saved:
-        if st.button("Save alerts"):
-            for alert in alerts:
-                save_alert(alert["severity"], alert["description"], alert.get("source_ip"))
-            st.session_state.alerts_saved = True
-            st.success("Alerts saved.")
-    elif alerts and st.session_state.alerts_saved:
-        st.caption("These alerts are already stored.")
+    if alerts and st.session_state.alerts_saved:
+        st.caption("These alerts were saved to stored history automatically.")
 
 
 def page_reports():
@@ -448,16 +448,23 @@ def page_reports():
     st.markdown('<p class="ns-title">Security report</p>', unsafe_allow_html=True)
 
     if st.button("Generate report", type="primary"):
-        stats = st.session_state.traffic_stats or analyze_traffic(st.session_state.packets)
-        st.session_state.traffic_stats = stats
-        report = generate_report(
-            st.session_state.scan_results,
-            stats,
-            st.session_state.alerts,
-        )
-        export_report(report)
-        st.session_state.report_bytes = json.dumps(report, indent=4).encode("utf-8")
-        st.success("Report ready. A copy was also written to reports/netsentinel_report.json.")
+        try:
+            stats = st.session_state.traffic_stats or analyze_traffic(st.session_state.packets)
+            st.session_state.traffic_stats = stats
+            report = generate_report(
+                st.session_state.scan_results,
+                stats,
+                st.session_state.alerts,
+            )
+            report_path = export_report(report)
+            st.session_state.report_bytes = json.dumps(
+                report, indent=4, ensure_ascii=False, allow_nan=False
+            ).encode("utf-8")
+            st.success("Report generated successfully.")
+            st.caption(f"Saved report: {report_path}")
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            st.session_state.report_bytes = None
+            st.error(f"Could not generate report: {error}")
 
     report_bytes = st.session_state.report_bytes
     if not report_bytes:
