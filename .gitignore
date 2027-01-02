@@ -1,13 +1,21 @@
+# Python
 .venv/
 __pycache__/
-<<<<<<< HEAD
-*.pyc
-database/*.db
-reports/
-.streamlit/secrets.toml
-=======
 *.py[cod]
+*.pyo
+
+# Local configuration and secrets
 .env
 .streamlit/secrets.toml
+
+# Local application data
+database/*.db
+database/*.db-*
+reports/
+!.gitkeep
+
+# OS/editor files
 .DS_Store
->>>>>>> d7f50bc (Update NetSentinel with live network monitoring)
+Thumbs.db
+.vscode/
+.idea/
