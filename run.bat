@@ -9,6 +9,12 @@ if %errorlevel%==0 (
     set "PYTHON_CMD=python"
 )
 
+%PYTHON_CMD% -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
+if errorlevel 1 (
+    echo NetSentinel requires Python 3.10 or newer.
+    goto :failed
+)
+
 if not exist ".venv\Scripts\python.exe" (
     echo Creating the NetSentinel virtual environment...
     %PYTHON_CMD% -m venv .venv
@@ -16,7 +22,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 if not exist ".venv\.netsentinel_requirements_installed" (
-    echo Installing NetSentinel dependencies...
+    echo Installing NetSentinel Python dependencies...
     ".venv\Scripts\python.exe" -m pip install --upgrade pip
     if errorlevel 1 goto :failed
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt
@@ -25,9 +31,7 @@ if not exist ".venv\.netsentinel_requirements_installed" (
 )
 
 echo.
-echo Starting NetSentinel locally...
-echo Open http://127.0.0.1:8501 in your browser.
-".venv\Scripts\python.exe" -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+".venv\Scripts\python.exe" launch.py
 if errorlevel 1 goto :failed
 goto :eof
 
