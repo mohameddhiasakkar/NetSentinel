@@ -189,8 +189,42 @@ def _tool_version(candidates: tuple[str, ...], version_args: tuple[str, ...]) ->
         return {"installed": True, "version": "Installed; version check unavailable"}
 
 
+def _wifi_info() -> dict:
+    """Read only the currently connected Wi-Fi link; do not scan nearby networks."""
+    unavailable = {"wifi_ssid": "Unavailable", "wifi_signal": "Unavailable"}
+    if not sys.platform.startswith("linux"):
+        return unavailable
+    interfaces = _read_command(["iw", "dev"])
+    if not interfaces:
+        return unavailable
+    names = []
+    for line in interfaces.splitlines():
+        parts = line.strip().split()
+        if len(parts) == 2 and parts[0] == "Interface":
+            names.append(parts[1])
+    for interface in names:
+        link = _read_command(["iw", "dev", interface, "link"])
+        if not link or "Not connected." in link:
+            continue
+        ssid = None
+        signal = None
+        for line in link.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("SSID:"):
+                ssid = stripped.split(":", 1)[1].strip() or "Hidden network"
+            elif stripped.startswith("signal:"):
+                signal = stripped.split(":", 1)[1].strip()
+        if ssid:
+            return {
+                "wifi_ssid": ssid[:128],
+                "wifi_signal": signal[:40] if signal else "Unavailable",
+            }
+    return {"wifi_ssid": "Disconnected", "wifi_signal": "Unavailable"}
+
+
 def collect_system_info() -> dict:
     total_memory, available_memory = _memory_bytes()
+    wifi = _wifi_info()
     drive = os.environ.get("SystemDrive", "C:\\") if sys.platform == "win32" else "/"
     try:
         disk = shutil.disk_usage(drive)
@@ -226,7 +260,7 @@ def collect_system_info() -> dict:
     }
     return {
         "service": "NetSentinel Local Agent",
-        "schema_version": 2,
+        "schema_version": 3,
         "computer_name": socket.gethostname()[:128] or "Unavailable",
         "operating_system": platform.system() or "Unknown",
         "os_version": platform.release() or "Unknown",
@@ -243,6 +277,7 @@ def collect_system_info() -> dict:
         "uptime_seconds": _uptime_seconds(),
         "load_average": load_average,
         "network_adapters": adapters,
+        **wifi,
         "tools": tools,
     }
 
