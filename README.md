@@ -1,13 +1,24 @@
 # NetSentinel
 
-NetSentinel is a Streamlit-based network visibility dashboard.
+NetSentinel is a Streamlit-based, local-first system and network visibility dashboard.
 
 ## Quick start
 
-### Linux and macOS
+### Linux
+
+1. Install Python 3.10 or newer (including the `venv` module).
+2. Clone or download this repository.
+3. Open a terminal in the project folder and run:
+
+   ```bash
+   chmod +x run.sh
+   ./run.sh
+   ```
+
+### macOS
 
 1. Install Python 3.10 or newer.
-2. Open a terminal in the NetSentinel folder.
+2. Open Terminal in the project folder.
 3. Run:
 
    ```bash
@@ -17,71 +28,76 @@ NetSentinel is a Streamlit-based network visibility dashboard.
 
 ### Windows
 
-1. Install Python 3.10 or newer and enable **Add Python to PATH**.
+1. Install Python 3.10 or newer and enable **Add Python to PATH** (the Python Launcher is also supported).
 2. Double-click `run.bat`.
 
-The app opens at **http://127.0.0.1:8501**.
+The first launch creates a virtual environment and installs the Python packages in `requirements.txt`. The launcher then starts the local read-only agent and Streamlit dashboard together. Open **http://127.0.0.1:8501**.
 
-## Optional: connect your own computer to the hosted website
+Press **Ctrl+C** in the launcher terminal to stop the dashboard and the agent started by that launcher. If an agent is already listening on port 8765, the launcher reuses it and does not stop that existing process.
 
-The hosted Streamlit app runs on a remote server and cannot inspect a visitor's computer. To show your own computer details in **This computer**, run the local agent on the same computer as your browser.
+## Optional desktop utilities
 
-1. Install Python 3.10 or newer.
-2. Download or clone this repository.
-3. In the project folder, run:
+The **This computer** page automatically checks whether these command-line utilities are installed and displays their version information:
 
-   **Linux / macOS**
-   ```bash
-   python3 agent/netsentinel_agent.py
-   ```
+- **Nmap** — installation detection only.
+- **Wireshark** — installation detection only.
+- **TShark** — installation detection only.
 
-   **Windows**
-   ```powershell
-   py agent\\netsentinel_agent.py
-   ```
+NetSentinel does not install these system utilities silently. Install them yourself from their official project websites or your operating system's trusted package manager, then restart NetSentinel:
 
-4. Keep the terminal open, open NetSentinel, choose **This computer**, and click **Connect / Refresh**.
+- Nmap: https://nmap.org/download.html
+- Wireshark: https://www.wireshark.org/download.html
 
-The agent listens only on `127.0.0.1:8765`. It does not listen on your LAN or the public internet. Browser requests are accepted only from the configured website origins. The default allowlist includes the current NetSentinel Render URL and local development origins.
+On Linux, package names and permissions vary by distribution. Follow the official documentation for your distribution. Do not run the dashboard as administrator/root merely to make a utility appear as installed.
+
+## Using the hosted website
+
+A hosted Streamlit app runs on a remote server and cannot inspect a visitor's computer. To display your own computer details while using the hosted website, run the local agent on the same computer as your browser:
+
+**Linux / macOS**
+```bash
+python3 agent/netsentinel_agent.py
+```
+
+**Windows**
+```powershell
+py agent\netsentinel_agent.py
+```
+
+Keep the terminal open, then open the hosted website and select **This computer**. The agent listens only on `127.0.0.1:8765`. Browser requests are accepted only from configured website origins. The default allowlist includes the NetSentinel Render URL and local development origins.
 
 For a different deployment URL, set `NETSENTINEL_ALLOWED_ORIGINS` to a comma-separated list of exact origins before starting the agent.
 
 Linux/macOS:
-
 ```bash
 NETSENTINEL_ALLOWED_ORIGINS="https://your-deployment.example" python3 agent/netsentinel_agent.py
 ```
 
 PowerShell:
-
 ```powershell
 $env:NETSENTINEL_ALLOWED_ORIGINS="https://your-deployment.example"
-py agent\\netsentinel_agent.py
+py agent\netsentinel_agent.py
 ```
 
-### What the agent reports
+## What the local agent reports
 
 - Computer name, operating system and version.
 - CPU model, architecture and logical core count.
 - Total and available RAM.
 - Total and free space on the system drive.
-- Network adapter names only.
+- Network adapter names.
+- Whether Nmap, Wireshark and TShark are installed, plus their version strings when available.
 
-### What it deliberately does not collect
+The agent binds to loopback only and serves a fixed, read-only JSON response. It does not accept commands from the website.
 
-- Local or public IP addresses, MAC addresses, Wi-Fi/SSID names or passwords.
-- Other devices, hostnames or services on your network.
-- Files, browser history, running processes, packet contents or credentials.
-- It does not execute commands sent by the website.
+## Privacy and scope
 
-The endpoint is read-only and returns a fixed JSON schema. The browser fetches data from the local agent and renders it in the page; this integration does not upload it to the NetSentinel server. Stop the agent with **Ctrl+C** when finished.
-
-## Data and privacy
-
-- Local SQLite data is stored in `database/netsentinel.db`.
-- Generated reports are stored in `reports/`.
-- Do not commit real captures, scan results, credentials, or generated reports to a public repository.
-- The local agent is optional and is not required for the rest of the dashboard.
+- The local agent listens only on `127.0.0.1`; it is not exposed to the LAN or public internet.
+- The current agent does not collect Wi-Fi passwords, local/public IP addresses, MAC addresses, other LAN devices, files, browser history, running processes, packet contents or credentials.
+- Tool detection checks executable availability and version output only. It does not start scans or captures.
+- The browser renders the local response; it is not uploaded to the hosted NetSentinel server.
+- Local SQLite data is stored in `database/netsentinel.db`; generated reports are stored in `reports/`.
+- Do not commit real captures, scan results, credentials or generated reports to a public repository.
 
 ## Project structure
 
@@ -90,6 +106,7 @@ NetSentinel/
 ├── agent/
 │   └── netsentinel_agent.py
 ├── app.py
+├── launch.py
 ├── modules/
 │   └── network_overview_demo.py
 ├── database/
