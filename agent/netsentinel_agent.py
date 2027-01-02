@@ -10,6 +10,7 @@ import os
 import platform
 import shutil
 import socket
+import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -87,6 +88,26 @@ def _human_bytes(value: int | None) -> str:
     return "Unavailable"
 
 
+def _tool_version(candidates: tuple[str, ...], version_args: tuple[str, ...]) -> dict:
+    """Report whether a named desktop utility is installed; never run its functions."""
+    executable = next((shutil.which(name) for name in candidates if shutil.which(name)), None)
+    if not executable:
+        return {"installed": False, "version": "Not installed"}
+    try:
+        result = subprocess.run(
+            [executable, *version_args],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        output = (result.stdout or result.stderr).strip().splitlines()
+        version = output[0][:120] if output else "Installed; version unavailable"
+        return {"installed": True, "version": version}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"installed": True, "version": "Installed; version check unavailable"}
+
+
 def collect_system_info() -> dict:
     total_memory, available_memory = _memory_bytes()
     drive = os.environ.get("SystemDrive", "C:\\") if sys.platform == "win32" else "/"
@@ -99,6 +120,11 @@ def collect_system_info() -> dict:
         adapters = sorted({name for _, name in socket.if_nameindex() if name})[:20]
     except OSError:
         adapters = []
+    tools = {
+        "nmap": _tool_version(("nmap",), ("--version",)),
+        "wireshark": _tool_version(("wireshark", "Wireshark"), ("--version",)),
+        "tshark": _tool_version(("tshark",), ("--version",)),
+    }
     return {
         "service": "NetSentinel Local Agent",
         "schema_version": 1,
@@ -113,6 +139,7 @@ def collect_system_info() -> dict:
         "disk_total": disk_total,
         "disk_free": disk_free,
         "network_adapters": adapters,
+        "tools": tools,
     }
 
 
