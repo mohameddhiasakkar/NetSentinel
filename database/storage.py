@@ -6,7 +6,24 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "netsentinel.db"
+from database.data_paths import ensure_private_file, get_data_dir
+
+DB_PATH = get_data_dir() / "netsentinel.db"
+LEGACY_DB_PATH = Path(__file__).resolve().parent / "netsentinel.db"
+
+
+def _migrate_legacy_database():
+    """Copy an older project-folder database into this user's private data folder."""
+    if DB_PATH.exists() or not LEGACY_DB_PATH.is_file():
+        return
+    source = sqlite3.connect(str(LEGACY_DB_PATH))
+    destination = sqlite3.connect(str(DB_PATH))
+    try:
+        source.backup(destination)
+    finally:
+        destination.close()
+        source.close()
+    ensure_private_file(DB_PATH)
 
 
 @contextmanager
@@ -23,6 +40,7 @@ def get_connection():
         raise
     finally:
         connection.close()
+        ensure_private_file(DB_PATH)
 
 
 def _json_text(value, field_name):
@@ -45,6 +63,7 @@ def _limit(value, default):
 
 
 def initialize_database():
+    _migrate_legacy_database()
     with get_connection() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS scans (
