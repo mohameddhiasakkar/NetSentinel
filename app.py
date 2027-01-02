@@ -76,7 +76,7 @@ def _init_state():
     st.session_state.setdefault("alerts_saved", False)
     st.session_state.setdefault("report_bytes", None)
     st.session_state.setdefault("using_sample", False)
-    st.session_state.setdefault("nav_page", "Start here")
+    st.session_state.setdefault("nav_page", "Dashboard")
 
 
 def _sample_session():
@@ -173,9 +173,15 @@ def _render_alerts(alerts):
 
 def page_dashboard():
     summary = get_summary()
-    st.markdown('<div class="ns-kicker">Overview</div>', unsafe_allow_html=True)
-    st.markdown('<p class="ns-title">Security dashboard</p>', unsafe_allow_html=True)
-    st.caption("Live session on the left of each pair, stored history on the right.")
+    st.markdown('<div class="ns-kicker">NETWORK OVERVIEW</div>', unsafe_allow_html=True)
+    st.markdown('<p class="ns-title">Your network at a glance</p>', unsafe_allow_html=True)
+    st.caption("A local-first view of data collected by this app. Values stay empty until a scan, capture, or analysis has supplied real results.")
+    if st.session_state.using_sample:
+        st.info("Sample workspace active — displayed network values are simulated, not your actual Wi-Fi or devices.")
+    elif not st.session_state.scan_results and not st.session_state.packets:
+        st.info("No local session data yet. Use the existing Network scanner or Packet capture pages to add data; this dashboard does not invent device or Wi-Fi details.")
+    else:
+        st.success("Session data available on this computer.")
 
     cards = [
         ("Hosts this session", len(st.session_state.scan_results), f"{summary['scans']} scans stored"),
@@ -532,7 +538,6 @@ with st.sidebar:
     page = st.radio(
         "WORKSPACE",
         [
-            "Start here",
             "Dashboard",
             "Network scanner",
             "Packet capture",
@@ -555,7 +560,6 @@ with st.sidebar:
     st.caption("When launched locally, data is stored on this computer.")
 
 pages = {
-    "Start here": page_start,
     "Dashboard": page_dashboard,
     "Network scanner": page_scanner,
     "Packet capture": page_capture,
