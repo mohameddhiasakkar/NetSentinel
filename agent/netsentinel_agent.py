@@ -32,6 +32,20 @@ def _allowed_origins() -> set[str]:
     return {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
 
 
+def _read_command(args: list[str], timeout: float = 2.0) -> str | None:
+    """Read one value from a standard OS utility; never execute shell input."""
+    try:
+        result = subprocess.run(
+            args, capture_output=True, text=True, timeout=timeout, check=False
+        )
+        if result.returncode == 0:
+            value = (result.stdout or "").strip()
+            return value[:500] if value else None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
 def _cpu_model() -> str:
     model = platform.processor().strip()
     if model:
@@ -43,6 +57,14 @@ def _cpu_model() -> str:
                     return line.split(":", 1)[1].strip()[:160] or "Unavailable"
         except OSError:
             pass
+    elif sys.platform == "darwin":
+        model = _read_command(["sysctl", "-n", "machdep.cpu.brand_string"])
+        if model:
+            return model[:160]
+    elif sys.platform == "win32":
+        model = os.environ.get("PROCESSOR_IDENTIFIER", "").strip()
+        if model:
+            return model[:160]
     return "Unavailable"
 
 
@@ -56,6 +78,33 @@ def _memory_bytes() -> tuple[int | None, int | None]:
                     values[key] = int(value.strip().split()[0]) * 1024
             return values.get("MemTotal"), values.get("MemAvailable")
         except (OSError, ValueError, IndexError):
+            return None, None
+    if sys.platform == "darwin":
+        total_text = _read_command(["sysctl", "-n", "hw.memsize"])
+        stats = _read_command(["vm_stat"])
+        page_size_text = _read_command(["sysctl", "-n", "hw.pagesize"])
+        try:
+            total = int(total_text) if total_text else None
+            page_size = int(page_size_text) if page_size_text else 4096
+            pages: dict[str, int] = {}
+            if stats:
+                for line in stats.splitlines():
+                    if ":" not in line:
+                        continue
+                    key, raw = line.split(":", 1)
+                    digits = "".join(char for char in raw if char.isdigit())
+                    if digits:
+                        pages[key.strip().lower()] = int(digits)
+            available_pages = sum(
+                pages.get(key, 0)
+                for key in (
+                    "pages free", "pages inactive", "pages speculative",
+                    "pages purgeable",
+                )
+            )
+            available = available_pages * page_size if pages else None
+            return total, available
+        except (TypeError, ValueError, OverflowError):
             return None, None
     if sys.platform == "win32":
         try:
