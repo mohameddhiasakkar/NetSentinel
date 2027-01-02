@@ -590,7 +590,7 @@ with st.sidebar:
         "WORKSPACE",
         [
             "Dashboard",
-            "Live network (demo)",
+            "This computer",
             "Network scanner",
             "Packet capture",
             "Traffic analysis",
@@ -613,7 +613,7 @@ with st.sidebar:
 
 pages = {
     "Dashboard": page_dashboard,
-    "Live network (demo)": page_network_overview_demo,
+    "This computer": page_network_overview_demo,
     "Network scanner": page_scanner,
     "Packet capture": page_capture,
     "Traffic analysis": page_analysis,
