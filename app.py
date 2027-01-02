@@ -435,6 +435,8 @@ def page_detection():
                 )
             except ValueError as error:
                 st.error(f"Extra ports must be numbers separated by commas. {error}")
+            except Exception as error:
+                st.error(f"Could not complete detection or save its alerts: {error}")
 
     alerts = st.session_state.alerts
     _render_alerts(alerts)
