@@ -112,6 +112,40 @@ def save_alert(severity, description, source_ip=None):
         )
 
 
+
+def save_alerts(alerts):
+    """Persist a batch of alerts atomically."""
+    if not isinstance(alerts, list):
+        raise ValueError("Alerts must be a list.")
+
+    rows = []
+    timestamp = datetime.now(timezone.utc).isoformat()
+    for alert in alerts:
+        if not isinstance(alert, dict):
+            raise ValueError("Each alert must be an object.")
+        severity = alert.get("severity")
+        description = alert.get("description")
+        source_ip = alert.get("source_ip")
+        if not isinstance(severity, str) or not severity.strip():
+            raise ValueError("Alert severity must be a non-empty string.")
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError("Alert description must be a non-empty string.")
+        if source_ip is not None and not isinstance(source_ip, str):
+            raise ValueError("Alert source IP must be a string or None.")
+        rows.append((severity.strip().upper(), description.strip(), source_ip, timestamp))
+
+    if not rows:
+        return 0
+
+    with get_connection() as conn:
+        conn.executemany(
+            """INSERT INTO alerts
+               (severity, description, source_ip, created_at)
+               VALUES (?, ?, ?, ?)""",
+            rows,
+        )
+    return len(rows)
+
 def get_recent_scans(limit=20):
     limit = _limit(limit, 20)
     with get_connection() as conn:
