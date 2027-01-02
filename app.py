@@ -325,6 +325,7 @@ def page_capture():
             st.session_state.traffic_stats = {}
             st.session_state.alerts = []
             st.session_state.alerts_saved = False
+            st.session_state.report_bytes = None
             st.session_state.using_sample = False
             st.success(f"Captured {len(packets)} IP packet(s).")
         except Exception as error:
@@ -434,7 +435,12 @@ def page_detection():
                     f"{saved_count} saved to history."
                 )
             except ValueError as error:
-                st.error(f"Extra ports must be numbers separated by commas. {error}")
+                st.error(
+                    "Could not complete detection. Check the extra-port values "
+                    f"and try again. Details: {error}"
+                )
+            except Exception as error:
+                st.error(f"Could not complete detection or save its results: {error}")
             except Exception as error:
                 st.error(f"Could not complete detection or save its alerts: {error}")
 
