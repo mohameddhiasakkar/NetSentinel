@@ -543,6 +543,11 @@ with st.sidebar:
         key="nav_page",
         label_visibility="collapsed",
     )
+    st.markdown(
+        '<a href="https://mohamed-dhia-sakkar-portfolio.onrender.com/#home" '
+        'target="_blank" rel="noopener noreferrer">🌐 My Portfolio ↗</a>',
+        unsafe_allow_html=True,
+    )
     st.divider()
     summary = get_summary()
     st.caption("STORED HISTORY")
