@@ -1,3 +1,4 @@
+import html
 import json
 import platform
 import socket
@@ -50,6 +51,12 @@ st.markdown(
     .ns-panel-heading { color:var(--ns-muted); font-size:.84rem; font-weight:650; }
     .ns-placeholder-value { color:#F4F8FC; font-size:1.35rem; font-weight:750; margin:.55rem 0 .35rem; }
     .ns-panel-note { color:var(--ns-muted); font-size:.82rem; line-height:1.5; }
+    .ns-panel, .ns-card { overflow-wrap:anywhere; }
+    @media (max-width: 700px) {
+      .block-container { padding-left:1rem; padding-right:1rem; padding-top:1rem; }
+      .ns-hero { padding:1.2rem; border-radius:16px; }
+      .ns-panel { min-height:unset; }
+    }
     .ns-label { color:var(--ns-muted); font-size:.82rem; }
     .ns-value { font-size:1.85rem; font-weight:800; line-height:1.25; color:#F4F8FC; margin:.18rem 0; }
     .ns-step { background:rgba(20,34,56,.72); border:1px solid var(--ns-border); border-radius:15px; padding:1rem; min-height:130px; }
@@ -183,13 +190,13 @@ def page_dashboard():
     summary = get_summary()
 
     try:
-        hostname = socket.gethostname() or "Unavailable"
+        hostname = html.escape(socket.gethostname() or "Unavailable")
     except OSError:
         hostname = "Unavailable"
 
-    operating_system = f"{platform.system()} {platform.release()}".strip()
-    architecture = platform.machine() or "Unknown"
-    python_version = platform.python_version()
+    operating_system = html.escape(f"{platform.system()} {platform.release()}".strip())
+    architecture = html.escape(platform.machine() or "Unknown")
+    python_version = html.escape(platform.python_version())
 
     st.markdown('<div class="ns-kicker">LOCAL WORKSPACE</div>', unsafe_allow_html=True)
     st.markdown('<p class="ns-title">Your computer at a glance</p>', unsafe_allow_html=True)
