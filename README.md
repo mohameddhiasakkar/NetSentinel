@@ -96,8 +96,10 @@ The agent binds to loopback only and serves a fixed, read-only JSON response. It
 - The current agent does not collect Wi-Fi passwords, local/public IP addresses, MAC addresses, other LAN devices, files, browser history, running processes, packet contents or credentials.
 - Tool detection checks executable availability and version output only. It does not start scans or captures.
 - The browser renders the local response; it is not uploaded to the hosted NetSentinel server.
-- Local SQLite data is stored in `database/netsentinel.db`; generated reports are stored in `reports/`.
-- Do not commit real captures, scan results, credentials or generated reports to a public repository.
+- Local SQLite data and generated reports are stored outside the cloned repository in a per-OS-user NetSentinel data directory: Linux `~/.local/share/netsentinel/`, macOS `~/Library/Application Support/NetSentinel/`, Windows `%LOCALAPPDATA%\\NetSentinel\\` (or the custom `NETSENTINEL_DATA_DIR` location).
+- Runtime databases, SQLite journal files, reports, logs and packet captures are excluded by `.gitignore`. Keep real captures, scan results, credentials and generated reports out of Git commits.
+- Each operating-system account gets its own local data directory. On Linux and macOS, NetSentinel applies owner-only directory/file permissions where supported. Windows uses the current user's Local AppData directory and its inherited account permissions.
+- Existing data in the old `database/netsentinel.db` location is copied to the new per-user location on first database initialization; the original file is left untouched.
 
 ## Project structure
 
