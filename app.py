@@ -73,6 +73,39 @@ st.markdown(
 )
 
 
+st.markdown(
+    """
+    <style>
+    /* NetSentinel visual refresh */
+    :root { --ns-bg:#080f1c; --ns-surface:#101d30; --ns-line:rgba(148,163,184,.13); }
+    [data-testid="stAppViewContainer"] { background:radial-gradient(ellipse at 78% 0%,rgba(23,75,92,.22),transparent 34%),linear-gradient(180deg,#091321 0%,#0a1423 100%); }
+    [data-testid="stHeader"] { background:rgba(8,15,28,.78); }
+    .block-container { max-width:1560px; padding-top:1.35rem; }
+    [data-testid="stSidebar"] { background:linear-gradient(180deg,#0d1a2b 0%,#081321 100%); border-right:1px solid rgba(85,214,190,.13); }
+    [data-testid="stSidebar"] [data-testid="stRadio"] > div { gap:.3rem; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label { padding:.55rem .7rem; border:1px solid transparent; transition:all .18s ease; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:hover { background:rgba(85,214,190,.07); border-color:rgba(85,214,190,.15); }
+    .ns-livebar { display:flex; align-items:center; gap:.65rem; padding:.72rem 1rem; margin:.25rem 0 1.25rem; border:1px solid rgba(85,214,190,.18); border-radius:13px; background:linear-gradient(100deg,rgba(19,55,66,.55),rgba(16,29,48,.72)); color:#c4d7e4; font-size:.82rem; }
+    .ns-live-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:#55d6be; box-shadow:0 0 0 4px rgba(85,214,190,.12),0 0 15px rgba(85,214,190,.65); animation:ns-pulse 1.8s infinite; }
+    @keyframes ns-pulse { 0%,100% { box-shadow:0 0 0 3px rgba(85,214,190,.10),0 0 10px rgba(85,214,190,.45); } 50% { box-shadow:0 0 0 7px rgba(85,214,190,.04),0 0 19px rgba(85,214,190,.75); } }
+    .ns-live-spacer { flex:1; }
+    .ns-live-tag { color:#65e0c7; font-weight:750; letter-spacing:.08em; font-size:.68rem; }
+    .ns-card,.ns-panel,.ns-step { box-shadow:0 10px 28px rgba(0,0,0,.13); transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+    .ns-card:hover,.ns-panel:hover,.ns-step:hover { transform:translateY(-2px); border-color:rgba(85,214,190,.28); box-shadow:0 14px 34px rgba(0,0,0,.22); }
+    .ns-card { background:linear-gradient(145deg,rgba(25,44,66,.96),rgba(14,27,45,.98)); }
+    .ns-panel { background:linear-gradient(145deg,rgba(23,43,64,.96),rgba(13,26,43,.98)); }
+    div[data-testid="stMetric"] { background:linear-gradient(145deg,rgba(24,44,66,.92),rgba(13,26,43,.96)); border:1px solid var(--ns-line); box-shadow:0 8px 24px rgba(0,0,0,.12); }
+    div[data-testid="stMetric"] label { color:#91a9c0; }
+    .stButton > button,.stDownloadButton > button { border:1px solid rgba(85,214,190,.2); transition:all .18s ease; }
+    .stButton > button:hover,.stDownloadButton > button:hover { border-color:rgba(85,214,190,.65); box-shadow:0 0 0 3px rgba(85,214,190,.08); transform:translateY(-1px); }
+    div[data-testid="stDataFrame"] { background:rgba(13,26,43,.7); }
+    h1,h2,h3 { letter-spacing:-.035em; }
+    @media (prefers-reduced-motion: reduce) { .ns-live-dot { animation:none; } .ns-card,.ns-panel,.ns-step { transition:none; } }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 PORT_PRESETS = {
     "Common services": "22,53,80,443,445,3389,8080",
     "Web only": "80,443,8080,8443",
@@ -198,6 +231,13 @@ def page_dashboard():
     architecture = html.escape(platform.machine() or "Unknown")
     python_version = html.escape(platform.python_version())
 
+    st.markdown(
+        '<div class="ns-livebar"><span class="ns-live-dot"></span>'
+        '<span class="ns-live-tag">SESSION ACTIVE</span>'
+        '<span class="ns-live-spacer"></span>'
+        '<span>LOCAL-FIRST · READ-ONLY COMPUTER STATUS</span></div>',
+        unsafe_allow_html=True,
+    )
     st.markdown('<div class="ns-kicker">LOCAL WORKSPACE</div>', unsafe_allow_html=True)
     st.markdown('<p class="ns-title">Your computer at a glance</p>', unsafe_allow_html=True)
     st.caption(
