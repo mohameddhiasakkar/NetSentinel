@@ -47,33 +47,47 @@ def page_network_overview_demo():
     st.divider()
     st.markdown("### Network context")
     st.info(
-        "NetSentinel does not automatically read your Wi-Fi name, private IP, "
-        "MAC address, router address, or nearby devices on this page. "
-        "A hosted service such as Render also cannot inspect the private network "
-        "of the computer visiting the website."
+        "This page is a local inventory view, not an automatic Wi-Fi scanner. "
+        "It does not discover other devices or identify their owners. "
+        "Hosted deployments cannot inspect a visitor's private Wi-Fi network."
     )
     st.caption(
-        "You can add a descriptive network label below if you want. "
-        "Do not enter passwords, public identifiers, or information you do not "
-        "want visible in this browser session."
+        "Enter only information for your own network and devices you are "
+        "authorized to manage. Values below are kept in this Streamlit session."
     )
 
     st.session_state.setdefault("ns_manual_network_label", "")
+    st.session_state.setdefault("ns_manual_local_ip", "")
+    st.session_state.setdefault("ns_manual_gateway", "")
     st.session_state.setdefault("ns_manual_devices", [])
 
-    network_label = st.text_input(
-        "Optional network label (manual)",
-        key="ns_manual_network_label",
-        placeholder="Example: Home Wi-Fi",
-        help="A label you type yourself; NetSentinel does not detect the Wi-Fi network.",
-    )
-    st.caption(f"Network label: {network_label.strip() or 'Not provided'}")
+    st.markdown("#### Network details")
+    net_left, net_mid, net_right = st.columns(3)
+    with net_left:
+        network_label = st.text_input(
+            "Wi-Fi / network name (manual)",
+            key="ns_manual_network_label",
+            placeholder="Example: Home Wi-Fi",
+        )
+    with net_mid:
+        local_ip = st.text_input(
+            "This computer's local IP (manual)",
+            key="ns_manual_local_ip",
+            placeholder="Example: 192.168.1.20",
+        )
+    with net_right:
+        gateway = st.text_input(
+            "Router / gateway IP (manual)",
+            key="ns_manual_gateway",
+            placeholder="Example: 192.168.1.1",
+        )
+    st.caption("These values are not detected or verified automatically.")
 
     st.divider()
     st.markdown("### Device inventory")
     st.caption(
-        "Manual inventory only — these entries are not discovered or verified "
-        "by NetSentinel. Avoid entering IP or MAC addresses."
+        "Add devices you own or administer. Names and addresses are manual "
+        "records, not discovered identities; an IP address does not identify a person."
     )
 
     with st.form("ns_add_manual_device", clear_on_submit=True):
@@ -85,6 +99,11 @@ def page_network_overview_demo():
         device_type = st.selectbox(
             "Device type",
             ["Computer", "Phone", "Tablet", "Router", "Printer", "Smart device", "Other"],
+        )
+        device_ip = st.text_input(
+            "Device local IP (optional, manual)",
+            placeholder="Example: 192.168.1.25",
+            max_chars=45,
         )
         device_note = st.text_input(
             "Optional note",
@@ -102,6 +121,7 @@ def page_network_overview_demo():
                 {
                     "Device name": clean_name,
                     "Type": device_type,
+                    "Local IP": device_ip.strip() or "—",
                     "Note": device_note.strip() or "—",
                     "Source": "Manual entry",
                 }
@@ -122,7 +142,7 @@ def page_network_overview_demo():
         st.info("No devices added yet. Add names manually to build a simple inventory.")
 
     st.caption(
-        "Privacy: this page does not save the manual inventory to the database "
-        "or send it to a remote service. Entries last only for the current "
-        "Streamlit session."
+        "Privacy: network details and device inventory are not saved to the "
+        "database or sent to a remote service. They last only for this "
+        "Streamlit session. Avoid screenshots or exports containing private addresses."
     )
