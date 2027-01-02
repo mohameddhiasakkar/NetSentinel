@@ -91,3 +91,10 @@ NetSentinel/
 ## Reliability notes
 
 Database writes use parameterized SQL and explicit transaction cleanup. Detection alerts are saved as a batch. Report exports are validated and written atomically to avoid leaving a partially written final report.
+
+## Author
+
+**Mohamed Dhia Sakkar** — Software Engineer interested in Cybersecurity, Artificial Intelligence, Networking, and Cloud Computing.
+
+- **Portfolio:** [mohamed-dhia-sakkar-portfolio.onrender.com](https://mohamed-dhia-sakkar-portfolio.onrender.com/#home)
+- **GitHub:** [mohameddhiasakkar](https://github.com/mohameddhiasakkar)
