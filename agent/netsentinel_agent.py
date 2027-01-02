@@ -81,7 +81,7 @@ def _human_bytes(value: int | None) -> str:
     if value is None:
         return "Unavailable"
     amount = float(value)
-    for unit in ("B", "KB", "GB", "TB", "PB"):
+    for unit in ("B", "KB", "MB", "GB", "TB", "PB"):
         if amount < 1024 or unit == "PB":
             return f"{amount:.1f} {unit}"
         amount /= 1024
