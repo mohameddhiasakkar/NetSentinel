@@ -7,6 +7,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from database.data_paths import ensure_private_directory, ensure_private_file, get_data_dir
+
 
 def generate_report(scan_results, traffic_stats, alerts):
     scan_results = scan_results or []
@@ -49,8 +51,9 @@ def export_report(report, filename="netsentinel_report.json"):
     if not safe_name.lower().endswith(".json"):
         safe_name += ".json"
 
-    output_dir = Path(__file__).resolve().parent.parent / "reports"
+    output_dir = get_data_dir() / "reports"
     output_dir.mkdir(parents=True, exist_ok=True)
+    ensure_private_directory(output_dir)
     output_path = output_dir / safe_name
     serialized = json.dumps(report, indent=4, ensure_ascii=False, allow_nan=False)
 
@@ -65,6 +68,7 @@ def export_report(report, filename="netsentinel_report.json"):
             temporary_file.flush()
             os.fsync(temporary_file.fileno())
         os.replace(temporary_path, output_path)
+        ensure_private_file(output_path)
     except (OSError, TypeError, ValueError) as error:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
